@@ -145,7 +145,7 @@ After all slide images are generated, call the composition script:
 
 Photos with EXIF orientation metadata are rotated or mirrored before sizing and embedding, preserving their displayed orientation in the presentation.
 
-Transparent slide images retain their alpha channel in the presentation. Opaque images are embedded as JPEG as before.
+Transparent slide images retain their transparency in the presentation. The composer embeds 16-bit grayscale PNGs at their original bit depth and uses JPEG for ordinary opaque RGB and grayscale images.
 
 ```bash
 python /mnt/skills/public/ppt-generation/scripts/generate.py \

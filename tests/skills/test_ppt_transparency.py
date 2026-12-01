@@ -132,6 +132,34 @@ def test_cli_success_exits_zero_and_writes_the_presentation(tmp_path):
     assert output.read_bytes().startswith(b"PK")
 
 
+@pytest.mark.parametrize("transparent_gray", [None, 1024])
+def test_cli_preserves_16bit_grayscale_png(tmp_path, transparent_gray):
+    source = tmp_path / "intensity.png"
+    values = [0, 255, 256, 1024, 32768, 65535]
+    with Image.new("I;16", (len(values), 1)) as image:
+        image.putdata(values)
+        image.save(source, transparency=transparent_gray)
+    plan = tmp_path / "plan.json"
+    write_plan(plan, {"slides": [{"title": "Signal intensity"}]})
+    output = tmp_path / "deck.pptx"
+
+    result = run_cli(
+        "--plan-file",
+        str(plan),
+        "--slide-images",
+        str(source),
+        "--output-file",
+        str(output),
+    )
+
+    assert result.returncode == 0, result.stderr
+    picture = Presentation(output).slides[0].shapes[0]
+    with Image.open(BytesIO(picture.image.blob)) as embedded:
+        assert embedded.format == "PNG"
+        assert [embedded.getpixel((x, 0)) for x in range(len(values))] == values
+        assert embedded.info.get("transparency") == transparent_gray
+
+
 def test_cli_missing_slide_image_keeps_an_existing_output(tmp_path):
     plan = tmp_path / "plan.json"
     write_plan(plan, {"slides": [{"title": "One"}]})

@@ -65,7 +65,10 @@ def generate_ppt(
         with Image.open(image_path) as img:
             img = ImageOps.exif_transpose(img)
             image_format = "JPEG"
-            if "A" in img.getbands() or "transparency" in img.info:
+            if img.mode == "I;16":
+                # Keep 16-bit grayscale samples and any PNG transparency key.
+                image_format = "PNG"
+            elif "A" in img.getbands() or "transparency" in img.info:
                 img = img.convert("RGBA")
                 image_format = "PNG"
             elif img.mode == "P":

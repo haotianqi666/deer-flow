@@ -49,6 +49,7 @@ embedding slide images, so rotated or mirrored photos retain their displayed
 orientation.
 
 The **ppt-generation** skill preserves transparent slide images when composing a presentation, including grayscale and palette PNG transparency.
+It embeds 16-bit grayscale PNGs at their original bit depth, including images with a transparent gray value.
 
 The **data-analysis** skill reads legacy Excel 97–2003 (`.xls`) workbooks with
 optional `pandas` and `xlrd` packages. It preserves literal text such as `NA`
