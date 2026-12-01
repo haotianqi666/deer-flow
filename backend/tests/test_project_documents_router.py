@@ -576,7 +576,12 @@ class TestDownloadServesOriginal:
             assert "report.pdf" in disposition
             assert "report.pdf.md" not in disposition
 
-    def test_download_false_on_convertible_serves_converted_markdown_inline(self, tmp_path):
+    @pytest.mark.parametrize(
+        ("converted", "expected_type", "expected_body"),
+        [(b"# converted", "text/markdown", b"# converted"), (b"", "application/pdf", b"%PDF-1.4 original")],
+        ids=["text-extracted", "empty-conversion"],
+    )
+    def test_preview_pdf_after_conversion(self, tmp_path, converted, expected_type, expected_body):
         from deerflow.config.paths import get_paths
         from deerflow.projects.documents import converted_markdown_path
 
@@ -590,14 +595,18 @@ class TestDownloadServesOriginal:
                 assert row is not None
                 derived = converted_markdown_path(get_paths(), user_id="user-a", row=row)
                 derived.parent.mkdir(parents=True, exist_ok=True)
-                derived.write_text("# converted")
+                derived.write_bytes(converted)
 
             anyio.run(_plant)
-            response = client.get(f"/api/projects/{pid}/documents/{doc['id']}/content")
+            url = f"/api/projects/{pid}/documents/{doc['id']}/content"
+            response = client.get(url)
             assert response.status_code == 200
-            assert response.text == "# converted"
-            assert response.headers["content-type"].startswith("text/markdown")
+            assert response.content == expected_body
+            assert response.headers["content-type"].startswith(expected_type)
             assert "inline" in response.headers["content-disposition"]
+            preview = client.get(url, headers={"Range": "bytes=0-4"})
+            assert preview.status_code == 206
+            assert preview.content == expected_body[:5]
 
 
 class TestDeleteScopesToTheUrlProject:

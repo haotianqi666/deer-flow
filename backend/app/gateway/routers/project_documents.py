@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import mimetypes
+import stat
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Literal
@@ -127,6 +128,17 @@ def _is_inline_viewable_mime_type(media_type: str) -> bool:
     if _is_active_content_mime_type(media_type):
         return False
     return media_type.startswith("text/") or media_type == "application/pdf" or media_type.startswith(_INLINE_VIEWABLE_MIME_PREFIXES)
+
+
+def _has_markdown_preview(original: Path, derived: Path) -> bool:
+    try:
+        info = derived.stat()
+    except OSError:
+        # A missing or unreadable optional preview leaves the original available.
+        return False
+    # Image-only PDFs can convert successfully to zero bytes. The browser
+    # can still display the original PDF in that case.
+    return stat.S_ISREG(info.st_mode) and (info.st_size > 0 or original.suffix.lower() != ".pdf")
 
 
 async def _require_project(request: Request, project_id: str) -> dict:
@@ -461,10 +473,9 @@ async def get_project_document_content(
 ) -> FileResponse:
     """Inline text or attachment for one active shelf document (§6.5).
 
-    ``download=false`` serves text inline (the converted-markdown companion
-    when present, else the original when it samples as text) plus
-    browser-viewable binaries — PDF, image, audio, video — for the sandboxed
-    preview iframe, and streams other binaries as attachments.
+    ``download=false`` prefers converted Markdown, falling back to the
+    original PDF if conversion produced zero bytes. It serves text and
+    browser-viewable binaries inline and streams other binaries as attachments.
     ``download=true`` always attaches the immutable ORIGINAL bytes under the
     original filename — the converted-markdown companion is preview-only, so
     a prior agent read never changes the download's format. Active content
@@ -496,7 +507,7 @@ async def get_project_document_content(
     # The converted-markdown companion is a PREVIEW aid only: an explicit
     # download always serves the immutable original bytes under the original
     # filename — never a format that changed because an agent once read it.
-    if not download and await run_file_io(derived.is_file):
+    if not download and await run_file_io(_has_markdown_preview, original, derived):
         serving_path = derived
         media_type = "text/markdown"
         filename = f"{row['name']}.md"
